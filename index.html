@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Paint</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px "Segoe UI",sans-serif;color:#212941;background:radial-gradient(#ccd3e3 .8px,transparent 1px) 0 0/16px 16px,#eef1f8}
+header,nav,footer,section,button,label{display:flex;align-items:center;gap:8px}
+header{padding:14px 4%;background:white;border-bottom:1px solid #dce0ee}
+strong{font-size:21px;letter-spacing:-1px;margin-right:auto}
+b,#save{background:#5145dc;color:white}
+b{display:grid;place-items:center;width:36px;height:36px;border-radius:11px}
+button{justify-content:center;border:0;border-radius:9px;background:transparent;color:inherit;cursor:pointer;font:600 14px "Segoe UI";padding:10px}
+button:hover{background:#f1f2fa}
+button:disabled{opacity:.32;cursor:default}
+button[aria-pressed=true]{background:#eae8ff;color:#4839dc}
+#save{padding:11px 17px}
+#save:hover{background:#4034bc}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+nav{margin:20px auto;padding:9px 14px;background:white;width:fit-content;max-width:96%;border-radius:15px;box-shadow:0 3px 14px #24325b12;flex-wrap:wrap;justify-content:center;gap:16px}
+section{gap:4px}
+label{border-inline:1px solid #e1e4ef;padding:0 16px}
+input{cursor:pointer;accent-color:#5145dc;width:90px}
+output{width:38px;font-variant-numeric:tabular-nums}
+#colors{gap:9px}
+#colors button{width:23px;height:23px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
+#colors [aria-pressed=true]{outline:2px solid #5145dc;outline-offset:2px}
+[type=color]{width:32px;height:32px;border:0;background:none}
+main{margin:auto;width:min(94vw,1200px,calc((100dvh - 234px)*1.8));min-width:min(94vw,600px)}
+canvas{display:block;width:100%;background:white;box-shadow:0 5px 24px #24325b17;touch-action:none;cursor:crosshair;border-radius:3px}
+footer{justify-content:space-between;padding:12px 0;color:#58647e;font-size:13px}
+@media(max-width:650px){header{gap:2px;padding:10px}strong{font-size:17px}button{padding:8px}#save{padding:10px}header span{display:none}nav{gap:10px;margin:12px auto}label{border:0}}
+</style>
+<header>
+<b><svg viewBox="0 0 24 24"><path d="M4 20l1-5L17 3q4-1 4 4L9 19zM14 6l4 4M5 15l4 4"/></svg></b>
+<strong>Mini Paint</strong>
+<button id="undo" title="Geri al (Ctrl+Z)" disabled></button>
+<button id="redo" title="Yinele (Ctrl+Y)" disabled></button>
+<button id="clearAll" title="Temizle"><span>Temizle</span></button>
+<button id="save">PNG indir</button>
+</header>
+<nav>
+<section id="tools"></section>
+<label title="Kalınlık"><input aria-label="Kalınlık" type="range" min="1" max="60" value="6" id="widthSlider"><output id="size">6 px</output></label>
+<section id="colors"><input type="color" id="custom" title="Özel renk" value="#19233c"></section>
+</nav>
+<main>
+<canvas width="1260" height="700" id="paper"></canvas>
+<footer><span id="status">Kalem</span><span>1260 × 700 px</span></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const paper = $('paper'), ctx = paper.getContext('2d',{willReadFrequently:true})
+const w = paper.width, h = paper.height
+function icon(path){
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>'
+}
+$('undo').innerHTML=icon('M9 5L3 11l6 6M3 11h12q6 0 6 8')
+$('redo').innerHTML=icon('M15 5l6 6-6 6M21 11H9q-6 0-6 8')
+$('clearAll').insertAdjacentHTML('afterbegin',icon('M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'))
+$('save').insertAdjacentHTML('afterbegin',icon('M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'))
+let tool, active=null, start, base
+function select(group,button){
+  for(const el of $(group).querySelectorAll('button')) el.setAttribute('aria-pressed',el===button)
+}
+for(const [name,path] of Object.entries({
+  Kalem:'M4 20l1-5L17 3q4-1 4 4L9 19zM14 6l4 4M5 15l4 4',
+  Silgi:'M9 20l-6-6L14 3l7 7-10 10zM7 10l7 7M9 20h12',
+  Çizgi:'M4 20L20 4',
+  Dikdörtgen:'M3 5h18v14H3z',
+  Elips:'M22 12a10 8 0 1 1-20 0 10 8 0 1 1 20 0'
+})){
+  const btn=document.createElement('button')
+  btn.title=name
+  btn.innerHTML=icon(path)
+  btn.onclick=()=>{tool=name;select('tools',btn);$('status').textContent=name}
+  $('tools').append(btn)
+  if(!tool) btn.click()
+}
+const color=$('custom'), width=$('widthSlider')
+width.oninput=()=>$('size').value=width.value+' px'
+color.oninput=()=>{select('colors',null);if(tool==='Silgi') $('tools').firstChild.click()}
+for(const hex of ['19233c','8794aa','ffffff','ef4459','ff892e','ffcd32','23bb75','17b6ce','3667ed','8547de','ec589f']){
+  const btn=document.createElement('button')
+  btn.style.background=btn.title='#'+hex
+  btn.onclick=()=>{color.value=btn.title;color.oninput();select('colors',btn)}
+  color.before(btn)
+}
+$('colors').firstChild.click()
+function clearPaper(){
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,w,h)
+}
+clearPaper()
+const snapshot=()=>ctx.getImageData(0,0,w,h)
+const past=[], future=[]
+function update(){
+  $('undo').disabled=!past.length
+  $('redo').disabled=!future.length
+}
+function record(before){
+  past.push(before)
+  if(past.length>18) past.shift()
+  future.length=0
+  update()
+}
+function restore(from,to){
+  if(active!==null || !from.length) return
+  to.push(snapshot())
+  ctx.putImageData(from.pop(),0,0)
+  update()
+}
+$('undo').onclick=()=>restore(past,future)
+$('redo').onclick=()=>restore(future,past)
+$('clearAll').onclick=()=>{if(active===null){record(snapshot());clearPaper()}}
+document.onkeydown=e=>{
+  if(!(e.ctrlKey||e.metaKey)) return
+  const key=e.key.toLowerCase()
+  if(key==='z'||key==='y'){
+    e.preventDefault()
+    $(key==='y'||e.shiftKey?'redo':'undo').click()
+  }
+}
+function point(e){
+  const r=paper.getBoundingClientRect()
+  return [(e.clientX-r.left)*w/r.width,(e.clientY-r.top)*h/r.height]
+}
+let mode
+paper.onpointerdown=e=>{
+  if(active!==null || e.button!==0) return
+  active=e.pointerId
+  paper.setPointerCapture(active)
+  start=point(e)
+  base=snapshot()
+  mode=tool
+  ctx.lineWidth=+width.value
+  ctx.lineCap=ctx.lineJoin='round'
+  ctx.strokeStyle=mode==='Silgi'?'white':color.value
+  draw(e)
+}
+function draw(e){
+  if(active!==e.pointerId) return
+  const [x,y]=point(e), [a,b]=start
+  const free=mode==='Kalem'||mode==='Silgi'
+  if(!free) ctx.putImageData(base,0,0)
+  ctx.beginPath()
+  if(mode==='Dikdörtgen') ctx.rect(a,b,x-a,y-b)
+  else if(mode==='Elips') ctx.ellipse((x+a)/2,(y+b)/2,Math.abs(x-a)/2,Math.abs(y-b)/2,0,0,2*Math.PI)
+  else {ctx.moveTo(a,b);ctx.lineTo(x,y)}
+  ctx.stroke()
+  if(free) start=[x,y]
+}
+paper.onpointermove=draw
+paper.onpointerup=e=>{
+  if(e.pointerId!==active) return
+  draw(e)
+  record(base)
+  active=base=null
+}
+paper.onlostpointercapture=paper.onpointercancel=e=>{
+  if(e.pointerId===active){ctx.putImageData(base,0,0);active=base=null}
+}
+$('save').onclick=()=>{
+  const link=document.createElement('a')
+  link.download='cizim.png'
+  link.href=paper.toDataURL()
+  link.click()
+}
+</script>
+</html>
