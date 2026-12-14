@@ -2,7 +2,7 @@
 <html lang="tr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mini Paint</title>
+<title>Yiğit'in Mini Paint'i</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:14px "Segoe UI",sans-serif;color:#212941;background:radial-gradient(#ccd3e3 .8px,transparent 1px) 0 0/16px 16px,#eef1f8}
@@ -23,10 +23,10 @@ section{gap:4px}
 label{border-inline:1px solid #e1e4ef;padding:0 16px}
 input{cursor:pointer;accent-color:#5145dc;width:90px}
 output{width:38px;font-variant-numeric:tabular-nums}
-#colors{gap:9px}
-#colors button{width:23px;height:23px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
+#colors{gap:9px;flex-wrap:wrap;justify-content:center}
+#colors button{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
 #colors [aria-pressed=true]{outline:2px solid #5145dc;outline-offset:2px}
-[type=color]{width:32px;height:32px;border:0;background:none}
+[type=color]{width:40px;height:40px;border:0;background:none}
 main{margin:auto;width:min(94vw,1200px,calc((100dvh - 234px)*1.8));min-width:min(94vw,600px)}
 canvas{display:block;width:100%;background:white;box-shadow:0 5px 24px #24325b17;touch-action:none;cursor:crosshair;border-radius:3px}
 footer{justify-content:space-between;padding:12px 0;color:#58647e;font-size:13px}
@@ -34,7 +34,7 @@ footer{justify-content:space-between;padding:12px 0;color:#58647e;font-size:13px
 </style>
 <header>
 <b><svg viewBox="0 0 24 24"><path d="M4 20l1-5L17 3q4-1 4 4L9 19zM14 6l4 4M5 15l4 4"/></svg></b>
-<strong>Mini Paint</strong>
+<strong>Yiğit'in Mini Paint'i</strong>
 <button id="undo" title="Geri al (Ctrl+Z)" disabled></button>
 <button id="redo" title="Yinele (Ctrl+Y)" disabled></button>
 <button id="clearAll" title="Temizle"><span>Temizle</span></button>
